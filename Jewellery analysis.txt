@@ -1,0 +1,154 @@
+--Items vs Occupation
+--What are the most bought item by each occupation
+/*
+Select CustomerOccupation,ItemName
+from(
+Select *, max(Total) over (partition by CustomerOccupation) as maxTotal
+from(
+Select *,count(ItemName)  as Total
+from(
+Select CustomerOccupation,ItemName
+from Data
+Where CustomerOccupation is not null and ItemName is not null
+) as A
+group by CustomerOccupation,ItemName
+) as B
+) as C
+Where Total = maxTotal
+*/
+
+--Items Vs Age
+--What are the most bought item by each AgeGroup
+/*
+Select AgeGroups,ItemName
+from(
+Select *,max(Total) over (partition by AgeGroups) as Maxtotal 
+from(
+Select *,count(ItemName) as Total from
+(
+Select
+CASE	
+	When CustomerAge between 0 and 12 Then 'Children [0-12 yrs]'
+	When CustomerAge between 13 and 18 Then 'Adolescence [13-18 yrs]'
+	When CustomerAge between 19 and 64 Then 'Adults [19-64 yrs]'
+	ELSE 'Seniors [64+ yrs]'
+End as AgeGroups, ItemName
+from(
+Select CustomerAge,ItemName 
+from Data
+Where CustomerAge Between 0 and 200
+and CustomerAge is not NULL
+and ItemName is not NULL
+) as A
+) as B
+Group by AgeGroups,ItemName
+) as C
+) as D
+Where Total = Maxtotal
+*/
+
+--Items Vs Religion
+--What are the most bought item by each Religion
+/*
+Select CustomerReligion,ItemName
+from(
+Select *, max(Total) over (partition by CustomerReligion) as maxTotal
+from(
+Select *,count(ItemName)  as Total
+from(
+Select CustomerReligion,ItemName
+from Data
+Where CustomerReligion is not null and ItemName is not null
+) as A
+group by CustomerReligion,ItemName
+) as B
+) as C
+Where Total = maxTotal
+*/
+
+--"Vendor vs. Date of Sale (aggregate by net weight)".
+/*
+Select TOP 5 VendorName,Date,TotalWeight from(
+Select *,Max(TotalWeight) over(partition by VendorName) as MaxWeight
+from(
+Select VendorName,Date,Sum(Netweight) as TotalWeight 
+from(
+Select VendorName,CAST(TransactionDate as date) as Date,NetWeight
+from Data
+Where VendorName is not null 
+and TransactionDate is not null
+and NetWeight is not null
+) as A
+group by VendorName,Date
+) as B
+) as C
+Where TotalWeight = MaxWeight 
+Order by TotalWeight desc
+*/
+
+
+--Most Selling Items
+/*
+Select ItemName, Sum(Pieces) as Total from Data
+Where ItemName is not NULL and Pieces is not NULL
+Group by ItemName
+Order by Total desc
+*/
+
+
+---Most Busiest Hours
+/*
+Select * from
+(
+Select Hourly,Sum(Pieces) as Total_Pieces
+from
+(
+Select DATEPART(HOUR,TransactionDate) as Hourly,Pieces from Data
+Where TransactionDate is NOT NULL and Pieces is NOT NULL
+) as A
+Group by Hourly
+) as B
+Order by Total_Pieces desc
+*/
+
+---Month by Month analysis
+/*
+Select Monthly,Yearly,Sum(Sales) as TotalSales
+from(
+Select DATEPART(Month,TransactionDate) as Monthly,DATEPART(year,TransactionDate) as Yearly,(MetalAmount+MCAmount)*Pieces as Sales
+from Data
+Where TransactionDate is not NULL and MetalAmount is not NULL and MCAmount is not NULL and Pieces is not NULL
+) as A
+Group by Monthly,Yearly
+Order By Yearly,Monthly
+*/
+
+---Most items bought together (for a pair)
+/*
+With Datum AS(
+Select RecordNo,ItemName
+from Data
+Where RecordNo is not NULL and ItemName is not NULL
+Group by RecordNo,ItemName
+),
+
+Dataa AS(
+Select RecordNo,ItemName
+from Data
+Where RecordNo is not NULL and ItemName is not NULL
+Group by RecordNo,ItemName
+)
+
+Select Items,COUNT(Items) as TotalPairs
+from(
+Select Record,ItemName1+','+ItemName2 as Items from(
+Select Datum.RecordNo as Record,Datum.ItemName as ItemName1,Dataa.ItemName as ItemName2
+from Datum
+Inner Join Dataa
+ON Datum.RecordNo = Dataa.RecordNo
+Where Datum.ItemName < Dataa.ItemName
+) as A
+) as B
+Group by Items
+Order by TotalPairs Desc
+*/
